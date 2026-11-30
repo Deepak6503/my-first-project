@@ -1,0 +1,203 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Room Expenses Manager</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f3;
+  margin: 0;
+  padding: 20px;
+}
+.container {
+  max-width: 650px;
+  margin: auto;
+  background: white;
+  padding: 22px;
+  border-radius: 15px;
+}
+h1 { color: #176b50; }
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid #ccc;
+}
+button {
+  background: #176b50;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+.card {
+  background: #edf5f0;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 8px;
+}
+.delete { background: #c0392b; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🏠 Room Expenses Manager</h1>
+<p>Shared expenses for 5 people</p>
+
+<h3>Room Members</h3>
+<div id="members"></div>
+
+<h3>Add Expense</h3>
+<input id="description" placeholder="Expense name">
+<input id="amount" type="number" placeholder="Amount">
+
+<select id="payer"></select>
+
+<button onclick="addExpense()">Add Expense</button>
+
+<h3>Expense Summary</h3>
+<div id="summary"></div>
+
+<h3>Expense History</h3>
+<div id="history"></div>
+</div>
+
+<script>
+const people = [
+  "Person 1",
+  "Person 2",
+  "Person 3",
+  "Person 4",
+  "Person 5"
+];
+
+let expenses = JSON.parse(
+  localStorage.getItem("roomExpenses") || "[]"
+);
+
+const members = document.getElementById("members");
+const payer = document.getElementById("payer");
+
+people.forEach(person => {
+  const option = document.createElement("option");
+  option.value = person;
+  option.textContent = person;
+  payer.appendChild(option);
+
+  const div = document.createElement("div");
+  div.className = "card";
+  div.innerHTML = person;
+  members.appendChild(div);
+});
+
+function addExpense() {
+  const description =
+    document.getElementById("description").value.trim();
+
+  const amount = Number(
+    document.getElementById("amount").value
+  );
+
+  const paidBy = payer.value;
+
+  if (!description || !Number.isFinite(amount) || amount <= 0) {
+    alert("Please enter a valid expense and amount.");
+    return;
+  }
+
+  expenses.push({
+    id: Date.now(),
+    description,
+    amount,
+    paidBy
+  });
+
+  save();
+  document.getElementById("description").value = "";
+  document.getElementById("amount").value = "";
+  render();
+}
+
+function save() {
+  localStorage.setItem(
+    "roomExpenses",
+    JSON.stringify(expenses)
+  );
+}
+
+function deleteExpense(id) {
+  expenses = expenses.filter(e => e.id !== id);
+  save();
+  render();
+}
+
+function render() {
+  const total = expenses.reduce(
+    (sum, e) => sum + e.amount, 0
+  );
+
+  const share = total / 5;
+
+  let html = `
+    <div class="card">
+      <b>Total Expenses:</b> ${total.toFixed(2)}<br>
+      <b>Each Person Pays:</b> ${share.toFixed(2)}
+    </div>
+  `;
+
+  people.forEach(person => {
+    const paid = expenses
+      .filter(e => e.paidBy === person)
+      .reduce((sum, e) => sum + e.amount, 0);
+
+    const balance = paid - share;
+
+    html += `
+      <div class="card">
+        <b>${person}</b><br>
+        Paid: ${paid.toFixed(2)}<br>
+        Balance:
+        ${balance >= 0 ? "Receives " : "Owes "}
+        ${Math.abs(balance).toFixed(2)}
+      </div>
+    `;
+  });
+
+  document.getElementById("summary").innerHTML = html;
+
+  let history = "";
+
+  expenses.forEach(e => {
+    const item = document.createElement("div");
+    item.className = "card";
+
+    const title = document.createElement("b");
+    title.textContent = e.description;
+
+    const details = document.createElement("p");
+    details.textContent =
+      `${e.amount.toFixed(2)} - Paid by ${e.paidBy}`;
+
+    const button = document.createElement("button");
+    button.className = "delete";
+    button.textContent = "Delete";
+    button.onclick = () => deleteExpense(e.id);
+
+    item.append(title, details, button);
+    document.getElementById("history").appendChild(item);
+  });
+
+  if (expenses.length === 0) {
+    document.getElementById("history").textContent =
+      "No expenses yet.";
+  }
+}
+
+render();
+</script>
+</body>
+</html>
